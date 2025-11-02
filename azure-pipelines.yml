@@ -1,0 +1,64 @@
+# Starter pipeline
+# Start with a minimal pipeline that you can customize to build and deploy your code.
+# Add steps that build, run tests, deploy, and more:
+# https://aka.ms/yaml
+
+trigger:
+- main
+
+pool:
+  name: Default
+  demands:
+    - Agent.OS -equals Darwin
+
+variables:
+  solution: '*.sln'
+  buildPlatform: 'Any CPU'
+  buildConfiguration: 'Release'
+
+steps:
+
+- task: UseDotNet@2
+  displayName: 'Install dotnet SDK'
+  inputs:
+    packageType: 'sdk'
+    version: '9.x'
+
+- script: dotnet restore $(solution)
+  displayName: 'Restore solution'
+
+- script: dotnet build $(solution) --configuration $(buildConfiguration)
+  displayName: 'Build solution'
+
+- script: dotnet test $(solution) --configuration $(buildConfiguration) --no-build --collect:"XPlat Code Coverage"
+  displayName: 'Test coverage'
+
+- task: Docker@2
+  inputs:
+    containerRegistry: 'acr-handsondeploy'
+    repository: 'hands-on-deploy-on-azure'
+    command: 'buildAndPush'
+    Dockerfile: '**/Dockerfile'
+    buildContext: '$(Build.SourcesDirectory)'
+    tags: |
+      $(Build.BuildId)
+      latest
+
+- checkout: self
+  fetchDepth: 0
+
+- checkout: self
+  fetchDepth: 0
+  persistCredentials: false
+
+- script: |
+    set -euo pipefail
+    git config --global credential.helper ""
+    git config --global http.https://github.com/.extraheader ""
+
+    git remote remove github 2>/dev/null || true
+    git remote add github https://x-access-token:$(GITHUB_TOKEN)@github.com/lossantis/hands-on-deploy-on-azure.git
+
+    git push github --all
+    git push github --tags
+  displayName: "Mirror to GitHub (branches & tags)"

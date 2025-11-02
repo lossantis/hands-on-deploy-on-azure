@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  hands-on-deploy-on-azure:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5050:8080"
+      - "5051:8081"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080;https://+:8081
